@@ -8,7 +8,7 @@ from config import Config, REQUIRED_SETTINGS
 db = SQLAlchemy()
 bcrypt = Bcrypt()
 jwt = JWTManager()
-socketio = SocketIO(cors_allowed_origins="*")
+socketio = SocketIO()
 
 def create_app(config_class=Config):
     app = Flask(__name__, static_folder='../frontend', static_url_path='')
@@ -24,7 +24,9 @@ def create_app(config_class=Config):
     db.init_app(app)
     bcrypt.init_app(app)
     jwt.init_app(app)
-    socketio.init_app(app)
+    # An empty list means "same origin only" (Flask-SocketIO's default when
+    # no origins are given), never "*".
+    socketio.init_app(app, cors_allowed_origins=app.config['SOCKETIO_CORS_ORIGINS'] or None)
 
     from app.auth.routes import auth_bp
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
