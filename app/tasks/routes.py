@@ -5,6 +5,18 @@ from app.models import Task
 
 tasks_bp = Blueprint('tasks', __name__)
 
+VALID_PRIORITIES = {'low', 'medium', 'high'}
+VALID_STATUSES = {'pending', 'in_progress', 'completed'}
+
+
+def validate_choices(data):
+    """Return an error message if priority/status is present but not allowed."""
+    if 'priority' in data and data['priority'] not in VALID_PRIORITIES:
+        return f"priority must be one of: {', '.join(sorted(VALID_PRIORITIES))}"
+    if 'status' in data and data['status'] not in VALID_STATUSES:
+        return f"status must be one of: {', '.join(sorted(VALID_STATUSES))}"
+    return None
+
 
 @tasks_bp.route('/', methods=['GET'])
 @jwt_required()
@@ -18,10 +30,13 @@ def get_tasks():
 @jwt_required()
 def add_task():
     user_id = get_jwt_identity()
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    if not data or not data.get('title'):
+    if not isinstance(data, dict) or not data.get('title'):
         return jsonify({'error': 'title is required'}), 400
+    error = validate_choices(data)
+    if error:
+        return jsonify({'error': error}), 400
 
     task = Task(
         user_id=user_id,
@@ -50,6 +65,9 @@ def update_task(id):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({'error': 'request body must be a JSON object'}), 400
+    error = validate_choices(data)
+    if error:
+        return jsonify({'error': error}), 400
 
     if 'title' in data:
         if not isinstance(data['title'], str) or not data['title'].strip():
