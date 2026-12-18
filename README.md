@@ -2,6 +2,10 @@
 
 A full-stack task management API built with Flask, PostgreSQL, WebSockets, and a vanilla JS frontend.
 
+<!-- Screenshot placeholder: save a screenshot of the UI as docs/screenshot.png, then replace this comment with:
+![Task manager UI](docs/screenshot.png)
+-->
+
 ---
 
 ## Features
@@ -32,7 +36,7 @@ A full-stack task management API built with Flask, PostgreSQL, WebSockets, and a
 ## Project Structure
 
 ```
-TASK_MANAGEMENT_SYSTEM/
+Internship_Task_Manager/
 ├── app/
 │   ├── __init__.py          # App factory, extension setup, static serving
 │   ├── models.py            # User and Task SQLAlchemy models
@@ -52,19 +56,23 @@ TASK_MANAGEMENT_SYSTEM/
 │   ├── index.html           # Single-page UI
 │   ├── style.css            # Dark theme styling
 │   └── app.js               # Fetch API + Socket.IO client logic
-├── .env                     # Secret keys and DB URL (never commit)
+├── tests/                   # pytest suite (in-memory SQLite)
+├── .github/workflows/       # CI: runs pytest on every push
+├── .env.example             # Template for .env (copy, then fill in)
 ├── .gitignore
-├── config.py                # Loads config from .env
+├── config.py                # Loads config from .env, no default secrets
 ├── run.py                   # Entry point
 ├── schema.sql               # Raw PostgreSQL schema
-└── requirements.txt
+├── pytest.ini
+├── requirements.txt
+└── requirements-dev.txt     # requirements.txt + pytest
 ```
 
 ---
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - PostgreSQL 13+ installed and running
 - Git
 
@@ -115,15 +123,22 @@ psql -U postgres -d task_manager -f schema.sql
 
 ### 5. Create the `.env` file
 
-Create a file named `.env` in the project root:
+Copy the template and fill it in:
 
-```
-SECRET_KEY=your-secret-key
-JWT_SECRET_KEY=your-jwt-secret-key
-DATABASE_URL=postgresql://postgres:yourpassword@localhost:5432/task_manager
+```bash
+cp .env.example .env
 ```
 
-Replace `yourpassword` with your actual PostgreSQL password.
+`SECRET_KEY` and `JWT_SECRET_KEY` are required; the app refuses to start
+without them. Generate each with
+`python -c "import secrets; print(secrets.token_hex(32))"`, and replace
+`your-password` in `DATABASE_URL` with your PostgreSQL password.
+
+Optional settings:
+
+- `FLASK_DEBUG=1` turns on debug mode for local development (off by default).
+- `SOCKETIO_CORS_ORIGINS` is a comma-separated list of extra origins allowed
+  to open a WebSocket. Leave it empty when the frontend is served by this app.
 
 ### 6. Run the application
 
@@ -154,6 +169,11 @@ Server starts at `http://127.0.0.1:5000`
 | PATCH  | /api/tasks/<id>        | Update task        | Yes           |
 | DELETE | /api/tasks/<id>        | Delete task        | Yes           |
 
+`priority` must be `low`, `medium` or `high`; `status` must be `pending`,
+`in_progress` or `completed`. Other values return 400. A `PATCH` only changes
+the fields it sends, so `{"description": ""}` clears the description. Users can
+only see and change their own tasks; anyone else's task returns 404.
+
 ### Analytics
 
 | Method | Endpoint               | Description              | Auth Required |
@@ -169,8 +189,8 @@ Server starts at `http://127.0.0.1:5000`
 POST /api/auth/register
 {
   "username": "avadhi",
-  "email": "a@a.com",
-  "password": "1234"
+  "email": "avadhi@example.com",
+  "password": "Tr4ck-My-Tasks!"
 }
 ```
 
@@ -178,8 +198,8 @@ POST /api/auth/register
 ```json
 POST /api/auth/login
 {
-  "email": "a@a.com",
-  "password": "1234"
+  "email": "avadhi@example.com",
+  "password": "Tr4ck-My-Tasks!"
 }
 ```
 
@@ -220,7 +240,8 @@ GET /api/analytics/
 Clients connect with their JWT token as auth:
 
 ```javascript
-const socket = io('http://127.0.0.1:5000', {
+// Same origin as the page; set SOCKETIO_CORS_ORIGINS to allow other origins.
+const socket = io({
   auth: { token: '<access_token>' }
 });
 
@@ -229,6 +250,20 @@ socket.on('task_deleted', (data) => { /* remove task from UI */ });
 ```
 
 Events emitted by server on every task mutation — users only receive events for their own tasks.
+
+---
+
+## Running tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests use an in-memory SQLite database, so PostgreSQL is not needed. They
+cover registration, login, `/me`, task CRUD, input validation, cross-user
+isolation (one user cannot read, edit or delete another's task) and the
+analytics counts. GitHub Actions runs them on every push.
 
 ---
 
