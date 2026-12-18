@@ -47,15 +47,19 @@ def update_task(id):
     if not task:
         return jsonify({'error': 'task not found'}), 404
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'request body must be a JSON object'}), 400
 
-    if data.get('title'):
+    if 'title' in data:
+        if not isinstance(data['title'], str) or not data['title'].strip():
+            return jsonify({'error': 'title cannot be empty'}), 400
         task.title = data['title']
-    if data.get('description'):
+    if 'description' in data:
         task.description = data['description']
-    if data.get('priority'):
+    if 'priority' in data:
         task.priority = data['priority']
-    if data.get('status'):
+    if 'status' in data:
         task.status = data['status']
 
     db.session.commit()
