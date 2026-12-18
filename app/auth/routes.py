@@ -31,10 +31,10 @@ def register():
 def login():
     data=request.get_json()
     if not data or not data.get('email') or not data.get('password'):
-        return jsonify({'error': 'username, email and password are required'}), 400
+        return jsonify({'error': 'email and password are required'}), 400
     user = User.query.filter_by(email=data['email']).first()
     if not user or not bcrypt.check_password_hash(user.password, data['password']):
-        return jsonify({'error': 'invalid'}), 401
+        return jsonify({'error': 'invalid email or password'}), 401
     token = create_access_token(identity=str(user.id))
     
     return jsonify({'access_token': token, 'user': user.to_dict()}), 200
