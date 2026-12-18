@@ -42,6 +42,8 @@ def login():
 @auth_bp.route('/me',methods=['GET'])
 @jwt_required()
 def me():
-    user_id=get_jwt_identity
-    user = User.query.get(user_id)
+    user_id = get_jwt_identity()
+    user = db.session.get(User, int(user_id))
+    if user is None:
+        return jsonify({'error': 'user not found'}), 404
     return jsonify(user.to_dict()), 200
